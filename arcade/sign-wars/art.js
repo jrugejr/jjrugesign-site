@@ -69,17 +69,24 @@ for(let x of [34,142]){
  disc(x,68,7,light);disc(x,68,6,steel);disc(x,68,3,deep)
  r(x-3,63,6,2,cream);r(x-1,66,3,3,light)
 }
-const letters={S:'01111100001000001110000010000111110',I:'11111001000010000100001000010011111',G:'01111100001000010111100011000101111',N:'10001110011100110101100111001110001',A:'01110100011000111111100011000110001',R:'11110100011000111110101001001010001'}
-const small={H:'HHVHH',A:'EHVHH',N:'HPLJH',D:'UHHHU',P:'UHUGG',I:'V444V',T:'V4444',E:'VGUGV'}
-let pen=21
+const letters={S:'01111100001000001110000010000111110',I:'1111111',G:'01111100001000010111100011000101111',N:'10001110011100110101100111001110001',A:'01110100011000111111100011000110001',R:'11110100011000111110101001001010001'}
+const small={H:'HHVHH',A:'EHVHH',N:'HPLJH',D:'UHHHU',P:'UHUGG',I:'GGGGG',T:'V4444',E:'VGUGV'}
+let pen=23
 for(const ch of 'HAND PAINTED'){
  if(ch===' '){pen+=5;continue}
  for(let j=0;j<5;j++)for(let i=0;i<5;i++)if(parseInt(small[ch][j],32)&(16>>i))r(pen+i,20+j,1,1,cream)
- pen+=6
+ pen+=ch==='I'?2:6
 }
-for(let j=0;j<2;j++)for(let i=0;i<5;i++)for(let k=0;k<35;k++){
- const y=Math.floor(k/5)
- if(letters['SIGNS'[i]][k]==='1')r(21+i*14+(k%5)*2+Math.floor((7-y)/3)+1-j,27+2*y+2-2*j,3,2,j?(y<3?cream:gold):ink)
+for(let j=0;j<2;j++){
+ let left=25
+ for(const ch of 'SIGNS'){
+  const bits=letters[ch],cols=bits.length/7
+  for(let k=0;k<bits.length;k++){
+   const y=Math.floor(k/cols)
+   if(bits[k]==='1')r(left+(k%cols)*2+Math.floor((7-y)/3)+1-j,27+2*y+2-2*j,3,2,j?(y<3?cream:gold):ink)
+  }
+  left+=cols*2+4
+ }
 }
 for(let x of [27,103])r(x,7,4,5,ink)
 r(18,8,101,2,ink);r(18,8,101,1,steel)
@@ -89,7 +96,7 @@ for(let x of [27,106])r(x,0,3,9,'#ae463b')
 g.restore()
 
 // Proportional title lettering, independent of the van's script.
-const title={...letters,I:'1111111',W:[
+const title={...letters,W:[
  '1000001','1000001','1001001','1001001','1001001','1010101','0110110'
 ].join('')}
 let x=8
