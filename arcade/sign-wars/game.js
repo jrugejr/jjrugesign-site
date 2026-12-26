@@ -29,22 +29,32 @@ const news=[
 const rand=n=>Math.floor(Math.random()*n)
 const amount=(n)=>'$'+n.toLocaleString('en-US')
 function start(){
- const s={balanceVersion:2,day:1,town:0,cash:700,debt:5000,bank:0,bags:products.map(()=>[]),rack:0,kit:0,binder:false,permit:0,patience:10,ioafs:1,visits:0,won:0,sold:0,log:'',end:false}
+ const s={balanceVersion:3,ruined:0,day:1,town:0,cash:700,debt:5000,bank:0,bags:products.map(()=>[]),rack:0,kit:0,binder:false,permit:0,patience:10,ioafs:1,visits:0,won:0,sold:0,log:'',end:false}
  market(s);return s
 }
 const space=s=>s.bags.reduce((sum,b,i)=>sum+b.length*products[i][4],0)
 const capacity=s=>10+s.rack*5
-const hours=s=>10+s.kit*2
+const hours=()=>16
+const shopHours=s=>s.left+s.helper
+const drive=(a,b)=>Math.min(Math.abs(a-b),towns.length-Math.abs(a-b))
+function risk(s,time){
+ if(time<=s.helper)return 0
+ const spent=16-s.left+Math.max(0,time-s.helper)-s.kit
+ return (spent>14?10:spent>12?5:0)/(s.lights?2:1)/(s.coffee?2:1)
+}
 const interest=debt=>Math.ceil(debt/100)
 function updateRun(s){
- if(s.balanceVersion===2)return
- if(!s.end)s.left+=2
- s.balanceVersion=2
+ if(s.balanceVersion===3)return
+ if(!s.end){
+  const used=(s.balanceVersion===2?10:8)+2*s.kit-s.left
+  s.left=Math.max(0,16-Math.max(0,used))
+ }
+ Object.assign(s,{balanceVersion:3,ruined:0,helper:0,hired:false,coffee:false})
 }
 const dry=(s,i)=>s.bags[i].filter(x=>x.day<s.day).length
 const preferred=(t,i)=>towns[t].slice(2).includes(i)
 function market(s){
- s.left=hours(s);s.event=s.day===1?5:rand(10)
+ s.left=hours(s);s.hired=false;s.coffee=false;s.helper=0;s.event=s.day===1?5:rand(10)
  s.prices=products.map(([,cost,base],i)=>{
  const hot=!!news[s.event]?.slice(2).includes(i)
  let ask=base*(.10+rand(97)/100)*(preferred(s.town,i)?1.55:1)*(hot?(s.event===6?.5:s.event===0?3:2):1)
@@ -61,7 +71,7 @@ function market(s){
 }
 function maxQty(s,i,sell){
  const [,,,time,slots]=products[i]
- return sell?dry(s,i):s.day===30?0:Math.min(Math.floor(s.left/time),Math.floor(s.cash/s.prices[i][0]),Math.floor((capacity(s)-space(s))/slots))
+ return sell?dry(s,i):s.day===30?0:Math.min(Math.floor(shopHours(s)/time),Math.floor(s.cash/s.prices[i][0]),Math.floor((capacity(s)-space(s))/slots))
 }
 function trade(s,i,sell,n){
  if(s.check||s.end||!Number.isInteger(n)||n<1||n>maxQty(s,i,sell))return false
@@ -70,9 +80,16 @@ function trade(s,i,sell,n){
  const spent=s.bags[i].splice(0,n).reduce((a,c)=>a+c.cost,0)
  s.cash+=total;s.sold+=n;s.log='Sold '+n+' · '+(total>=spent?'+':'−')+amount(Math.abs(total-spent))+' net.'
  }else{
- s.cash-=total;s.left-=products[i][3]*n
- for(let j=0;j<n;j++)s.bags[i].push({day:s.day,cost:s.prices[i][0]})
- s.log='Painted '+n+'. Dry tomorrow.'
+ s.cash-=total
+ const time=products[i][3],assist=Math.min(s.helper,time*n)
+ let lost=0
+ for(let j=1;j<=n;j++){
+  const chance=risk(s,time*j)
+  if(chance&&Math.random()*100<chance)lost++
+  else s.bags[i].push({day:s.day,cost:s.prices[i][0]})
+ }
+ s.helper-=assist;s.left-=time*n-assist;s.ruined+=lost
+ s.log='Painted '+(n-lost)+(lost?' · '+lost+' ruined · '+amount(lost*s.prices[i][0])+' lost.':'. Dry tomorrow.')
  }
  return true
 }
@@ -82,8 +99,10 @@ function job(s){
 }
 function travel(s,t){
  if(s.day>=30||s.end||s.check||t===s.town||!towns[t])return
+ const trip=drive(s.town,t)
+ if(s.radio)s.patience=Math.min(10,s.patience+2)
  s.day++;s.town=t;s.debt+=interest(s.debt);s.bank=Math.floor(s.bank*1005/1000)
- s.log='Arrived in '+towns[t][0]+'.';market(s);roadside(s)
+ s.log=trip+' h drive · '+(16-trip)+' h left on arrival.';market(s);s.left-=trip;roadside(s)
 }
 function money(s,action,n){
  if(s.check||s.end||!Number.isSafeInteger(n)||n<=0)return
@@ -93,20 +112,28 @@ function money(s,action,n){
 }
 function upgrades(s){return [
  ['Roof rack','+5 van spaces',250*(1+s.rack),s.rack>=2],
- ['Better brushes','+2 hours per day, starting now',450*(1+s.kit),s.kit>=2],
+ ['Better brushes','+1 fatigue-free hour per day',450*(1+s.kit),s.kit>=2],
  ['Code binder','Stronger arguments at inspections',300,s.binder],
  ['City Hall permit','Covers the next 5 travel days',180,s.permit>=s.day||s.day===30],
- ['Diner coffee','Restore all 10 patience',40,s.patience===10]
+ ['Diner coffee','Restore all 10 patience',40,s.patience===10],
+ ['Gas station coffee','Half the spoilage risk today',5,s.coffee||s.day===30],
+ ['Better lighting','Halves spoilage risk permanently',150,s.lights||s.day===30],
+ ['Shop radio','Recover 2 patience after each trip',75,s.radio||s.day===30],
+ ['Apprentice','4 painting hours today · used first',100,s.hired||s.day===30]
 ]}
 function buy(s,i){
  const [name,,cost,locked]=upgrades(s)[i]
  if(s.check||s.end||s.cash<cost||locked)return
  s.cash-=cost
  if(i===0)s.rack++
- if(i===1){s.kit++;s.left+=2}
+ if(i===1)s.kit++
  if(i===2)s.binder=true
  if(i===3)s.permit=s.day+5
  if(i===4)s.patience=10
+ if(i===5)s.coffee=true
+ if(i===6)s.lights=true
+ if(i===7)s.radio=true
+ if(i===8){s.hired=true;s.helper=4}
  s.log=name+' purchased.'
 }
 function inspect(s,a){

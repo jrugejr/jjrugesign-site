@@ -27,14 +27,14 @@ function render(){
  if(s.end&&(best===null||s.cash-s.debt>best))best=s.cash-s.debt
  try{localStorage.setItem(key,JSON.stringify(s));localStorage.setItem(key+'best',JSON.stringify(best))}catch{}
  paint(s.town)
- $('stats').innerHTML=[['CASH',price(s.cash),'mint'],['DEBT',price(s.debt),'red'],['TIME',duration(s.left),'gold'],['VAN',fraction(space(s))+'/'+capacity(s),'blue']].map(([label,v,c])=>'<div class='+c+'><small>'+label+'</small>'+v+'</div>').join('')
+ $('stats').innerHTML=[['CASH',price(s.cash),'mint'],['DEBT',price(s.debt),'red'],[s.helper?'TIME +'+fraction(s.helper):s.left<=4-s.kit?'OT':'TIME',duration(s.left),s.left<=4-s.kit?'red':'gold'],['VAN',fraction(space(s))+'/'+capacity(s),'blue']].map(([label,v,c])=>'<div class='+c+'><small>'+label+'</small>'+v+'</div>').join('')
  $('town').innerHTML='<h1>'+towns[s.town][0]+'</h1><span class=gold>DAY '+s.day+' / 30</span>'
  const e=news[s.event]
  $('news').innerHTML=s.day===30&&!(e?.length>2)?'Last call! Sell up and settle your tab.':e?e[0]+' · '+e[1]+'<small>Today only · Already in '+(e.length>2?'SELL':'MAKE')+' prices</small>':towns[s.town][1]+' · ★ Local favorites'
  const free=capacity(s)-space(s)
  $('market').innerHTML=products.map(([name,,,time,slots],i)=>{
  let [m,v]=s.prices[i],n=s.bags[i].length
- return `<button class=row data-a="item${i}"><span>${name}${preferred(s.town,i)?' <em>★</em>':''}<small class="needs"><span class="${time>s.left?'red':''}">${duration(time)}</span> · <span class="${slots>free?'red':''}">${vanSize(slots)}</span></small></span><span class=blue>${s.day===30?'—':price(m)}</span><span class=mint>${price(v)}</span><span class="${n?'gold':''}">${n}${dry(s,i)<n?'*':''}</span><span class=arr>›</span></button>`}).join('')
+ return `<button class=row data-a="item${i}"><span>${name}${preferred(s.town,i)?' <em>★</em>':''}<small class="needs"><span class="${time>shopHours(s)?'red':''}">${duration(time)}</span> · <span class="${slots>free?'red':''}">${vanSize(slots)}</span></small></span><span class=blue>${s.day===30?'—':price(m)}</span><span class=mint>${price(v)}</span><span class="${n?'gold':''}">${n}${dry(s,i)<n?'*':''}</span><span class=arr>›</span></button>`}).join('')
  $('road').textContent=s.day===30?'Finish':'Travel ›'
  $('msg').textContent=s.log||'Pay off $5,000 in 30 days. Tap a sign.'
  $('best').textContent=best===null?'GET RICH OR DRY TRYING':'BEST '+price(best)
@@ -44,11 +44,20 @@ function render(){
  else if(s.end)results()
 }
 function done(){dlg.close();render()}
+function forecast(s,time,n){
+ const groups={}
+ for(let i=1;i<=n;i++){
+  const pct=risk(s,time*i)
+  groups[pct]=(groups[pct]||0)+1
+ }
+ const text=Object.entries(groups).map(([pct,count])=>count+' at '+pct+'%').join(' · ')
+ return '<p class="'+(risk(s,time*n)?'red':'mint')+'">Ruin risk per sign · '+text+'</p>'
+}
 function tradePanel(){
  const [name,,base,time,slots]=products[item],max=maxQty(s,item,sell),bag=s.bags[item],ready=dry(s,item)
  qty=Math.min(Math.max(1,qty),max)
  const value=s.prices[item][+sell],cost=bag.slice(0,qty).reduce((sum,b)=>sum+b.cost,0)
- const reason=sell?(bag.length?'Wet signs dry after travel.':'No signs in the van.'):s.day===30?'No drying time left.':time>s.left?'Out of shop hours.':slots+space(s)>capacity(s)?'Not enough van space.':'Not enough cash.'
+ const reason=sell?(bag.length?'Wet signs dry after travel.':'No signs in the van.'):s.day===30?'No drying time left.':time>shopHours(s)?'Out of shop hours.':slots+space(s)>capacity(s)?'Not enough van space.':'Not enough cash.'
  const tip=sell?'Net '+price(qty*value-cost)+' after materials.':duration(qty*time)+' · '+vanSize(qty*slots)+' · Sell tomorrow.'
  const likes=towns.filter((t,i)=>preferred(i,item)).map(t=>t[0]).join(', ')
  panel(name,`<p>${duration(time)} each · ${vanSize(slots)} · Guide price ${price(base)}</p><small>IN DEMAND · ${likes}</small>
@@ -56,7 +65,7 @@ function tradePanel(){
  <div class=flex><h3>${sell?'Selling':'Making'} · ${price(value)} each</h3>
  ${sell?(s.day<30?'<button class=tiny data-a=make>Make instead</button>':''):(ready?'<button class=tiny data-a=sell>Sell instead</button>':'')}</div>
  ${max>1?`<div class=flex>${act('minus','−',false,qty<=1)}<span id=qty>${qty}</span>${act('plus','+',false,qty>=max)}${act('max',sell?'All':'Max',false,qty>=max)}</div>`:''}
- <p>${max?tip:reason}</p><div class=flex>${act('trade',(sell?(qty===max&&max>1?'Sell all ':'Sell '):'Make ')+qty+' · '+price(value*qty),true,!max)}</div>`)
+ <p>${max?tip:reason}</p>${!sell&&max?pair('Time left',duration(s.left)+(s.helper?' + '+duration(s.helper)+' help':''))+forecast(s,time,qty):''}<div class=flex>${act('trade',(sell?(qty===max&&max>1?'Sell all ':'Sell '):'Make ')+qty+' · '+price(value*qty),true,!max)}</div>`)
 
 }
 function showFind(){
@@ -83,7 +92,7 @@ function bank(){
 }
 function results(){
  panel(s.debt?'Still on the hook':'Free & clear',`<p>${s.debt?'The old timer kept your favorite mahl stick.':'The van’s yours. So is every dollar left in it.'}</p>
- <div class=block>${pair('Net score',price(s.cash-s.debt))}${pair('Best run',price(best))}${pair('Signs sold',s.sold)+pair('Free signs found',s.found||0)}${pair('Inspections',s.visits)}${pair('Arguments won',s.won)}</div><p>All inventory sold and savings applied to the loan.</p><div class=flex>${act('new','Play again',true)}</div>`,true)
+ <div class=block>${pair('Net score',price(s.cash-s.debt))}${pair('Best run',price(best))}${pair('Signs sold',s.sold)+pair('Ruined in overtime',s.ruined)+pair('Free signs found',s.found||0)}${pair('Inspections',s.visits)}${pair('Arguments won',s.won)}</div><p>All inventory sold and savings applied to the loan.</p><div class=flex>${act('new','Play again',true)}</div>`,true)
 }
 function action(a){
  if(a==='new'){s=start();done();return}
@@ -102,7 +111,7 @@ function action(a){
  panel('Local commission','<p class=gold>'+towns[s.town][0]+'</p><h2>'+name+'</h2><p>'+desc+'</p>'+pair('Time required',time+' h')+pair('Take-home pay',price(s.job.pay))+'<p>Paid immediately. One local job per day.</p><div class=flex>'+act('work',s.job.done?'Already completed':s.left<time?'Not enough hours':'Take job',true,s.job.done||s.left<time)+'</div>');return
  }
  if(a==='work'){job(s);done();return}
- if(a==='shop'){panel('The paint shack',pair('Cash',price(s.cash))+pair('Patience',s.patience+'/10')+pair('Permit',s.permit>=s.day?'Through day '+s.permit:'None')+upgrades(s).map(([n,d,c,l],i)=>option('buy'+i,n,l?'—':price(c),d,l||c>s.cash)).join(''));return}
+ if(a==='shop'){panel('The paint shack',pair('Cash',price(s.cash))+pair('Patience',s.patience+'/10')+pair('Safe hours left',duration(Math.max(0,s.left-4+s.kit)))+pair('Apprentice',duration(s.helper))+pair('Permit',s.permit>=s.day?'Through day '+s.permit:'None')+upgrades(s).map(([n,d,c,l],i)=>option('buy'+i,n,l?'—':price(c),d,l||c>s.cash)).join(''));return}
  if(a.startsWith('buy')){buy(s,+a.slice(3));done();return}
  if(a==='bank'){bank();return}
  if(['pay','save','withdraw'].includes(a)){
@@ -112,14 +121,15 @@ function action(a){
  }
  if(a==='road'){
  if(s.day===30){panel('Settle up?','<p>This sells all signs at today’s rates, withdraws savings and pays the loan. Finish any local work first.</p>'+pair('Projected score',price(s.cash+s.bank-s.debt+s.bags.reduce((n,b,i)=>n+b.length*s.prices[i][1],0)))+'<div class=flex>'+act('finish','Settle up',true)+'</div>');return}
- panel('Hit the road',(s.find?'<p class=gold>Leaving now passes up the free lot in town.</p>':'')+'<p>Travel takes one day. Signs dry, prices change and you get '+hours(s)+' fresh hours. Interest adds '+price(interest(s.debt))+' to your debt.</p>'+towns.map(([town,,x,y],i)=>i===s.town?'':option('go'+i,town,'→',products[x][0]+' · '+products[y][0])).join(''));return
+ panel('Hit the road',(s.find?'<p class=gold>Leaving now passes up the free lot in town.</p>':'')+'<p>Sleep 8 hours. Signs dry and prices change. The drive comes out of tomorrow’s 16 hours. Interest adds '+price(interest(s.debt))+' to your debt.</p>'+towns.map(([town,,x,y],i)=>i===s.town?'':option('go'+i,town,drive(s.town,i)+' h drive', (16-drive(s.town,i))+' h left · '+products[x][0]+' · '+products[y][0])).join(''));return
  }
  if(a.startsWith('go')){travel(s,+a.slice(2));done();return}
  if(a==='finish'){finish(s);done();return}
  if(a==='restart'){panel('Start over?','<p>Your current run will be lost. Your high score stays.</p><div class=flex>'+act('new','New run',true)+'</div>');return}
  if(a==='help')panel('30 days to pay up',`<p>You owe a retired walldog <b>$5,000</b>. You’ve got $700, a blue van and a ladder that rattles at every stoplight.</p>
- <p><b>1 · Make.</b> Start with 10 shop hours per day. Better brushes raise that to 14. Each row shows hours and van space per sign. Red means you’re short on that resource. Four showcards take one hour and one van space. Tap a sign. Pay the material cost and spend shop hours. QTY counts what’s in the van. An asterisk means some paint is still wet.</p>
- <p><b>2 · Travel.</b> Pick a town with a taste for your work. Stars mark local favorites. Offers vary, so a good price is never guaranteed. Each trip ends the day.</p>
+ <p><b>1 · Make.</b> You get 16 waking hours for driving, jobs, repairs and painting. Each row shows hours and van space per sign. Red means you’re short on that resource. Four showcards take one hour and one van space. Tap a sign. Pay the material cost and spend shop hours. QTY counts what’s in the van. An asterisk means some paint is still wet.</p>
+ <p><b>Overtime.</b> Each sign finishing after hour 12 has a 5% chance of ruin, rising to 10% after hour 14. Ruined signs cost time and materials. Each brush upgrade pushes both thresholds back an hour. Lighting and gas station coffee each halve risk and stack. The apprentice paints first without using your time. Unused help expires at bedtime.</p>
+ <p><b>2 · Travel.</b> Pick a town with a taste for your work. Stars mark local favorites. Offers vary, so a good price is never guaranteed. Each trip ends the day. Sleep 8 hours, then spend 1–3 hours driving.</p>
  <p><b>3 · Sell.</b> Tap a sign to sell all dry stock of that type. Tap − to sell fewer. Older pieces sell first. Check net earnings before you commit.</p>
  <p><b>Roadside finds.</b> Sometimes a local offers free inventory. Pick one lot or leave it behind. Some pieces take repair time. Use ★ Find to return before traveling.</p>
  <p><b>Need cash?</b> Job pays on the spot. Shop upgrades your van and tools. A permit keeps inspectors away. IOAFS gets you out of trouble once per run.</p>
