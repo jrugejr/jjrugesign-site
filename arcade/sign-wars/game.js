@@ -28,8 +28,11 @@ const news=[
 ]
 const rand=n=>Math.floor(Math.random()*n)
 const amount=(n)=>'$'+n.toLocaleString('en-US')
+function journal(town,complete=true){
+ return {complete,towns:[town],made:[],types:[],cards:0,jobs:0,attempts:0,fled:0,debated:false,losses:0,wins:0,longDays:0,lostTime:false}
+}
 function start(){
- const s={balanceVersion:3,ruined:0,day:1,town:0,cash:700,debt:5000,bank:0,bags:products.map(()=>[]),rack:0,kit:0,binder:false,permit:0,patience:10,ioafs:1,visits:0,won:0,sold:0,log:'',end:false}
+ const s={journal:journal(0),balanceVersion:3,ruined:0,day:1,town:0,cash:700,debt:5000,bank:0,bags:products.map(()=>[]),rack:0,kit:0,binder:false,permit:0,patience:10,ioafs:1,visits:0,won:0,sold:0,log:'',end:false}
  market(s);return s
 }
 const space=s=>s.bags.reduce((sum,b,i)=>sum+b.length*products[i][4],0)
@@ -44,6 +47,7 @@ function risk(s,time){
 }
 const interest=debt=>Math.ceil(debt/100)
 function updateRun(s){
+ s.journal??=journal(s.town,s.day===1&&s.left===16&&!s.job.done&&!s.helper&&!s.hired&&!space(s))
  if(s.balanceVersion===3)return
  if(!s.end){
   const used=(s.balanceVersion===2?10:8)+2*s.kit-s.left
@@ -78,6 +82,8 @@ function trade(s,i,sell,n){
  const total=n*s.prices[i][+sell]
  if(sell){
  const spent=s.bags[i].splice(0,n).reduce((a,c)=>a+c.cost,0)
+ if(!s.journal.types.includes(i))s.journal.types.push(i)
+ if(i===0)s.journal.cards+=n
  s.cash+=total;s.sold+=n;s.log='Sold '+n+' · '+(total>=spent?'+':'−')+amount(Math.abs(total-spent))+' net.'
  }else{
  s.cash-=total
@@ -88,6 +94,8 @@ function trade(s,i,sell,n){
   if(chance&&Math.random()*100<chance)lost++
   else s.bags[i].push({day:s.day,cost:s.prices[i][0]})
  }
+ s.journal.attempts+=n
+ if(n>lost&&!s.journal.made.includes(i))s.journal.made.push(i)
  s.helper-=assist;s.left-=time*n-assist;s.ruined+=lost
  s.log='Painted '+(n-lost)+(lost?' · '+lost+' ruined · '+amount(lost*s.prices[i][0])+' lost.':'. Dry tomorrow.')
  }
@@ -95,12 +103,16 @@ function trade(s,i,sell,n){
 }
 function job(s){
  if(s.end||s.check||s.job.done||s.left<gigs[s.job.id][1])return
- s.job.done=true;s.cash+=s.job.pay;s.left-=gigs[s.job.id][1];s.log='Commission paid +'+amount(s.job.pay)+'.'
+ s.journal.jobs++;s.job.done=true;s.cash+=s.job.pay;s.left-=gigs[s.job.id][1];s.log='Commission paid +'+amount(s.job.pay)+'.'
 }
 function travel(s,t){
  if(s.day>=30||s.end||s.check||t===s.town||!towns[t])return
  const trip=drive(s.town,t)
  if(s.radio)s.patience=Math.min(10,s.patience+2)
+ const j=s.journal
+ j.longDays=s.left===0&&!j.lostTime?j.longDays+1:0
+ j.lostTime=false
+ if(!j.towns.includes(t))j.towns.push(t)
  s.day++;s.town=t;s.debt+=interest(s.debt);s.bank=Math.floor(s.bank*1005/1000)
  s.log=trip+' h drive · '+(16-trip)+' h left on arrival.';market(s);s.left-=trip;roadside(s)
 }
@@ -138,15 +150,17 @@ function buy(s,i){
 }
 function inspect(s,a){
  if(!s.check)return
- if(a==='pass'&&s.ioafs){s.ioafs--;s.log='It’s only a f*cking sign. The inspector agrees.'}
- else if(a==='flee'){s.left=Math.max(0,s.left-3);s.log='Escaped in the van. Lost 3 hours.'}
+ if(a==='pass'&&s.ioafs){s.journal.wins=0;s.ioafs--;s.log='It’s only a f*cking sign. The inspector agrees.'}
+ else if(a==='flee'){s.journal.fled++;s.journal.wins=0;s.journal.lostTime=true;s.left=Math.max(0,s.left-3);s.log='Escaped in the van. Lost 3 hours.'}
  else if(a==='argue'){
+ s.journal.debated=true
  const roll=2+rand(3)+(s.binder?2:0)
  s.check.confidence-=roll
- if(s.check.confidence<=0){s.won++;s.log='Case dismissed. The clipboard retreats.'}
+ if(s.check.confidence<=0){s.won++;s.journal.wins++;s.log='Case dismissed. The clipboard retreats.'}
  else{
  const hit=1+rand(3);s.patience=Math.max(0,s.patience-hit)
  if(s.patience){s.check.reply=['“Wrong shade of beige.”','“That’s a mural by definition.”','“You need form 12-B.”'][rand(3)]+' You lost '+hit+' patience.';return}
+ s.journal.losses++;s.journal.wins=0;s.journal.lostTime=true
  const fine=Math.min(s.cash,220);s.cash-=fine;s.patience=5;s.left-=2;s.log='Fined '+amount(fine)+'. Lost 2 hours. Patience reset to 5.'
  }
  }else return
@@ -155,6 +169,7 @@ function inspect(s,a){
 function finish(s){
  if(s.end||s.check||s.day!==30)return
  for(let i=0;i<products.length;i++)trade(s,i,true,dry(s,i))
+ s.journal.emptyBank=s.bank===0
  const paid=Math.min(s.cash+s.bank,s.debt)
  s.cash+=s.bank-paid;s.bank=0;s.debt-=paid;s.end=true
 }

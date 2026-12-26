@@ -30,7 +30,10 @@ if(!records){
  const legacy=Number.isFinite(best)&&!(s.end&&s.cash-s.debt===best)
  records={scores:legacy?[{score:best}]:[],earned:{}}
 }
+records.earnings??=records.scores.reduce((sum,r)=>sum+Math.max(0,r.score),0)
 function badges(){
+ const j=s.journal,full=s.end&&j.complete
+ const secret=(name,info,hint,test)=>[name,info,Number(!!test),1,hint]
  const high=Math.max(0,best??0)
  return [
  ['First coat','Sell your first sign',s.sold,1],
@@ -42,13 +45,33 @@ function badges(){
  ['Century club','Sell 100 signs in one run',s.sold,100],
  ['Sign factory','Sell 250 signs in one run',s.sold,250],
  ['Free & clear','Pay off the loan',Number(!s.debt||high>0),1],
- ['Five figures','Finish with a $10,000 net score',high,10000]
+ ['Five figures','Finish with a $10,000 net score',high,10000],
+ ['Speedball','Sell 500 showcards in one run',j.cards,500],
+ ['The Gold Standard','Finish with a $50,000 net score',high,50000],
+ ['Permit? I Hardly Know It!','Win five consecutive arguments in one run',j.wins,5],
+ ['Smells Like Turpentine','Use all 16 hours seven days straight, including driving. No time lost to fines or fleeing.',j.longDays+Number(!s.left&&!j.lostTime),7],
+ ['The Traveling Snapper','Visit all six towns in one run',j.towns.length,towns.length],
+ ['Quit Your Day Job','Earn $100,000 in positive final scores across runs',records.earnings,100000],
+ secret('Can’t Fine What You Can’t Find','Finish with at least three inspections. Flee every one without arguing.','The city can’t regulate what it can’t catch.',full&&j.fled>=3&&j.fled===s.visits&&!j.debated),
+ secret('Sovereign Sign Painter','Finish with at least three inspections. Argue every one to a verdict.','Every clipboard deserves a rebuttal.',full&&s.visits>=3&&s.won+j.losses===s.visits),
+ secret('I Know My Rights','Lose five arguments in one run','The judge knows you by name.',j.losses>=5),
+ secret('Wet Paint','Ruin ten signs in one run','The drying rack is starting to look like a graveyard.',s.ruined>=10),
+ secret('Exposure Pays the Bills','Finish with exactly $0 net','Every penny accounted for. Every last one.',s.end&&s.cash===s.debt),
+ secret('Brush for Hire','Finish with a paid commission and no shop production','Let the customers supply the canvas.',full&&j.jobs>0&&!j.attempts),
+ secret('Van Gogh','Fill every space in the van','Even the glove box is fair game.',space(s)===capacity(s)),
+ secret('The IRS Has Entered the Chat','Finish with $75,000 or more in cash and no savings before settlement','A suspiciously heavy briefcase. An empty savings account.',s.end&&j.emptyBank&&s.cash>=75000),
+ secret('Letterhead','Successfully make all eight sign types in one run','One of everything, fresh off the bench.',j.made.length===products.length),
+ secret('Just One More Letter','Complete a commission on day 30','A customer knocks as you turn the sign to CLOSED.',s.day===30&&s.job.done),
+ secret('Graphic Designer','Finish without making signs or doing commissions','Your brushes still have the price tags on.',full&&!j.attempts&&!j.jobs),
+ secret('One Trick Pony','Finish selling only one sign type, including automatic sales','The whole catalog fits on a business card.',full&&j.types.length===1),
+ secret('Financial Irresponsibility','Finish owing more than $5,000','The lender sends you a thank-you card.',s.end&&s.debt>5000)
  ]
 }
 const dateLabel=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
 function tally(){
  const now=Date.now()
  if(s.end&&!s.ranked){
+  records.earnings+=Math.max(0,s.cash-s.debt)
   records.scores.unshift({score:s.cash-s.debt,sold:s.sold,date:now})
   records.scores.sort((a,b)=>b.score-a.score)
   records.scores.length=Math.min(10,records.scores.length)
@@ -63,15 +86,18 @@ function tally(){
  $('total').textContent=Object.keys(records.earned).length+'/'+badges().length+' ›'
  try{localStorage.setItem(recordsKey,JSON.stringify(records))}catch{}
 }
-function hall(awards){
+function hall(awards,locked=false){
+ const all=badges(),count=all.filter(([name])=>records.earned[name]).length
+ const filters='<div class="flex filters">'+act('awards','★ Unlocked '+count,!locked)+act('locked','☆ Locked '+(all.length-count),locked)+'</div>'
  const tabs='<div class=flex>'+act('hall','Top 10',!awards)+act('awards','Achievements',awards)+'</div>'
  const scores=records.scores.map(({date,score,sold},i)=>
   '<div class=medal>'+pair('#'+String(i+1).padStart(2,'0'),price(score))+'<small>'+(date?dateLabel(date)+' · '+sold+' sold':'Previous best · before tracking')+'</small></div>').join('')
- const medals=badges().map(([title,info,n,target])=>{
+ const medals=all.filter(([name])=>Boolean(records.earned[name])!==locked).sort(([a],[b])=>(records.earned[b]||0)-(records.earned[a]||0)).map(([title,info,n,target,hint])=>{
+  if(locked&&hint)return '<div class=medal><div class=flex><h3>☆ ???</h3><small class=gold>Secret</small></div><small>'+hint+'</small></div>'
   const won=records.earned[title],value=Math.min(n,target)
-  return '<div class=medal><div class=flex><h3 class="'+(won?'gold':'')+'">'+(won?'★ ':'☆ ')+title+'</h3><small class="'+(won?'mint':'')+'">'+(won?'Unlocked':target===1?'Locked':value+'/'+target)+'</small></div><small>'+info+'</small>'+(won?'':'<progress aria-label="'+title+'" max="'+target+'" value="'+value+'"></progress>')+'</div>'
+  return '<div class=medal><div class=flex><h3 class="'+(won?'gold':'')+'">'+(won?'★ ':'☆ ')+title+'</h3><small class="'+(won?'mint':'')+'">'+(won?dateLabel(won):target===1?'Locked':value+'/'+target)+'</small></div><small>'+info+'</small>'+(won?'':'<progress aria-label="'+title+'" max="'+target+'" value="'+value+'"></progress>')+'</div>'
  }).join('')
- panel('Hall of fame',tabs+(awards?medals:scores||'<p>Finish a 30-day run to set your first score.</p>')+'<p><small>Saved in this browser · '+(awards?'Unlocks carry over to new runs.':'Ranked by net score after settling up.')+'</small></p>'+(s.end?'<div class=flex>'+act('result','Back to results')+'</div>':''),s.end)
+ panel('Hall of fame',tabs+(awards?filters+(medals||(locked?'<p>Every badge earned. Take the weekend off.</p>':'<p>Sell your first sign to earn First coat.</p>'))+(!s.journal.complete?'<p><small>This run started before the update. Challenges that need a full history start next run.</small></p>':''):scores||'<p>Finish a 30-day run to set your first score.</p>')+'<p><small>Saved in this browser · '+(awards?'Unlocks carry over to new runs.':'Ranked by net score after settling up.')+'</small></p>'+(s.end?'<div class=flex>'+act('result','Back to results')+'</div>':''),s.end)
 }
 
 function render(){
@@ -148,7 +174,7 @@ function results(){
  if(s.awards.length)$('won').textContent='★ Unlocked this run · '+s.awards.join(' · ')
 }
 function action(a){
- if(a==='hall'||a==='awards'){hall(a==='awards');return}
+ if(['hall','awards','locked'].includes(a)){hall(a!=='hall',a==='locked');return}
  if(a==='result'&&s.end){results();return}
  if(a==='new'){s=start();done();return}
  if(s.end)return
