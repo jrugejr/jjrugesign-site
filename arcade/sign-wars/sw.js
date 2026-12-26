@@ -1,4 +1,4 @@
-const version='sign-wars-shell-2'
+const version='sign-wars-shell-3'
 const assets=['./','./index.html','./manifest.webmanifest','./art.js','./game.js','./ui.js','./offline.js','./sign-192.png','./sign-512.png','./BarlowCondensed_700Bold.ttf','./DMMono_400Regular.ttf']
 const urls=new Set(assets.map(path=>new URL(path,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(assets.map(path=>new Request(path,{cache:'reload'}))))))

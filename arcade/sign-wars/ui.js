@@ -23,8 +23,60 @@ function panel(title,body,lock=false){
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
+const recordsKey=key+'-records'
+let records
+try{records=JSON.parse(localStorage.getItem(recordsKey))}catch{}
+if(!records){
+ const legacy=Number.isFinite(best)&&!(s.end&&s.cash-s.debt===best)
+ records={scores:legacy?[{score:best}]:[],earned:{}}
+}
+function badges(){
+ const high=Math.max(0,best??0)
+ return [
+ ['First coat','Sell your first sign',s.sold,1],
+ ['Stack attack','Carry 40 showcards at once',s.bags[0].length,40],
+ ['Double trouble','Carry two mechanical signs at once',s.bags[7].length,2],
+ ['Roadside royalty','Find five free signs in one run',s.found||0,5],
+ ['Clipboard crusher','Win three arguments in one run',s.won,3],
+ ['Fully loaded','Upgrade the roof rack twice',s.rack,2],
+ ['Century club','Sell 100 signs in one run',s.sold,100],
+ ['Sign factory','Sell 250 signs in one run',s.sold,250],
+ ['Free & clear','Pay off the loan',Number(!s.debt||high>0),1],
+ ['Five figures','Finish with a $10,000 net score',high,10000]
+ ]
+}
+const dateLabel=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+function tally(){
+ const now=Date.now()
+ if(s.end&&!s.ranked){
+  records.scores.unshift({score:s.cash-s.debt,sold:s.sold,date:now})
+  records.scores.sort((a,b)=>b.score-a.score)
+  records.scores.length=Math.min(10,records.scores.length)
+  s.ranked=true
+ }
+ s.awards??=[]
+ for(const [title,,n,target] of badges()){
+  if(n>=target&&!records.earned[title]){
+   records.earned[title]=now;s.awards.push(title)
+  }
+ }
+ $('total').textContent=Object.keys(records.earned).length+'/'+badges().length+' ›'
+ try{localStorage.setItem(recordsKey,JSON.stringify(records))}catch{}
+}
+function hall(awards){
+ const tabs='<div class=flex>'+act('hall','Top 10',!awards)+act('awards','Achievements',awards)+'</div>'
+ const scores=records.scores.map(({date,score,sold},i)=>
+  '<div class=medal>'+pair('#'+String(i+1).padStart(2,'0'),price(score))+'<small>'+(date?dateLabel(date)+' · '+sold+' sold':'Previous best · before tracking')+'</small></div>').join('')
+ const medals=badges().map(([title,info,n,target])=>{
+  const won=records.earned[title],value=Math.min(n,target)
+  return '<div class=medal><div class=flex><h3 class="'+(won?'gold':'')+'">'+(won?'★ ':'☆ ')+title+'</h3><small class="'+(won?'mint':'')+'">'+(won?'Unlocked':target===1?'Locked':value+'/'+target)+'</small></div><small>'+info+'</small>'+(won?'':'<progress aria-label="'+title+'" max="'+target+'" value="'+value+'"></progress>')+'</div>'
+ }).join('')
+ panel('Hall of fame',tabs+(awards?medals:scores||'<p>Finish a 30-day run to set your first score.</p>')+'<p><small>Saved in this browser · '+(awards?'Unlocks carry over to new runs.':'Ranked by net score after settling up.')+'</small></p>'+(s.end?'<div class=flex>'+act('result','Back to results')+'</div>':''),s.end)
+}
+
 function render(){
  if(s.end&&(best===null||s.cash-s.debt>best))best=s.cash-s.debt
+ tally()
  try{localStorage.setItem(key,JSON.stringify(s));localStorage.setItem(key+'best',JSON.stringify(best))}catch{}
  paint(s.town)
  $('stats').innerHTML=[['CASH',price(s.cash),'mint'],['DEBT',price(s.debt),'red'],[s.helper?'TIME +'+fraction(s.helper):s.left<=4-s.kit?'OT':'TIME',duration(s.left),s.left<=4-s.kit?'red':'gold'],['VAN',fraction(space(s))+'/'+capacity(s),'blue']].map(([label,v,c])=>'<div class='+c+'><small>'+label+'</small>'+v+'</div>').join('')
@@ -92,9 +144,12 @@ function bank(){
 }
 function results(){
  panel(s.debt?'Still on the hook':'Free & clear',`<p>${s.debt?'The old timer kept your favorite mahl stick.':'The van’s yours. So is every dollar left in it.'}</p>
- <div class=block>${pair('Net score',price(s.cash-s.debt))}${pair('Best run',price(best))}${pair('Signs sold',s.sold)+pair('Ruined in overtime',s.ruined)+pair('Free signs found',s.found||0)}${pair('Inspections',s.visits)}${pair('Arguments won',s.won)}</div><p>All inventory sold and savings applied to the loan.</p><div class=flex>${act('new','Play again',true)}</div>`,true)
+ <div class=block>${pair('Net score',price(s.cash-s.debt))}${pair('Best run',price(best))}${pair('Signs sold',s.sold)+pair('Ruined in overtime',s.ruined)+pair('Free signs found',s.found||0)}${pair('Inspections',s.visits)}${pair('Arguments won',s.won)}</div><p>All inventory sold and savings applied to the loan.</p><div id=won></div><div class=flex>${act('hall','Top 10')}${act('awards','Achievements')}</div><div class=flex>${act('new','Play again',true)}</div>`,true)
+ if(s.awards.length)$('won').textContent='★ Unlocked this run · '+s.awards.join(' · ')
 }
 function action(a){
+ if(a==='hall'||a==='awards'){hall(a==='awards');return}
+ if(a==='result'&&s.end){results();return}
  if(a==='new'){s=start();done();return}
  if(s.end)return
  if(s.check){if(['argue','pass','flee'].includes(a)){inspect(s,a);if(s.check)render();else done()}return}
@@ -137,5 +192,5 @@ function action(a){
  <p><b>Day 30.</b> Finish sells your stock and settles your tab. Clear the debt to win. Your score is what’s left. Progress saves in this browser.</p>`)
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
-dlg.addEventListener('cancel',e=>{if(s.check||s.end)e.preventDefault();else if(s.find?.open){e.preventDefault();action('later')}})
+dlg.addEventListener('cancel',e=>{if(s.end){e.preventDefault();results()}else if(s.check)e.preventDefault();else if(s.find?.open){e.preventDefault();action('later')}})
 render()

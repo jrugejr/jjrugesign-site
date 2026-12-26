@@ -28,35 +28,41 @@ g.scale(.5,.5)
 const blue='#125396',deep='#082f64',glint='#4198da',steel='#8295ad',light='#e8ebdd'
 function line(x,y,X,Y,c,w=1){let n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let i=0;i<=n;i++)r(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,c)}
 r(2,69,168,3,'#080915')
-r(5,39,161,26,ink);r(7,37,133,24,ink);r(10,17,107,4,ink)
-for(let k=0;k<=20;k++){
- let left=10-Math.floor(k/5),right=116+Math.floor(.85*k)
- r(left,18+k,right-left,1,ink)
- r(left+2,19+k,right-left-3,1,blue)
+r(5,39,161,26,ink);r(10,16,142,23,ink)
+for(let k=0;k<=22;k++){
+ const left=10-Math.floor(k/6),right=153+Math.floor(k*.46)
+ r(left,17+k,right-left,1,ink)
+ r(left+2,18+k,right-left-4,1,blue)
 }
-r(12,18,103,1,glint);r(10,20,108,1,light)
+r(11,17,140,2,glint);r(9,19,146,2,light)
 r(7,39,157,24,blue);r(8,55,155,8,deep)
-r(9,39,151,1,glint);r(8,41,154,1,deep)
-r(132,38,23,1,steel);r(155,39,7,1,steel)
-for(let [x,w] of [[97,16]]){
- r(x,22,w,16,ink)
- r(x+2,23,w-3,13,'#223552')
- r(x+2,23,w-3,3,'#4c6e8b')
- line(x+5,33,x+10,24,'#6686a0',2)
- line(x+11,32,x+15,25,'#435f7c')
+r(9,39,154,1,glint);r(8,41,154,1,deep)
+// Forward-control cab, driver over the axle and glass almost to the nose.
+r(96,21,52,39,deep);r(97,22,50,36,blue)
+r(99,22,47,17,ink);r(101,24,43,13,'#223552')
+r(101,24,43,3,'#4c6e8b')
+for(let x of [108,131]){
+ line(x,35,x+6,25,'#6686a0',2)
+ line(x+5,35,x+11,25,'#435f7c')
 }
-for(let k=0;k<15;k++)r(112,23+k,2+Math.floor(k*.8),1,ink)
-line(114,22,127,37,light);line(112,22,112,37,ink,2)
-r(97,37,26,1,light);r(118,34,6,4,ink);r(119,34,5,2,light)
-for(let x of [94,124])r(x,39,1,23,deep)
-for(let x of [98]){r(x,41,7,2,ink);r(x,41,6,1,light)}
+r(112,22,4,16,ink);r(113,22,2,16,glint)
+r(99,38,47,1,light)
+for(let k=0;k<17;k++){
+ const dx=Math.floor(k*.44)
+ r(147,22+k,7+dx,1,ink)
+ r(149+dx,22+k,3,1,'#46749a')
+ r(153+dx,22+k,1,1,cream)
+}
+r(149,39,14,2,glint);r(161,40,3,16,steel)
+r(100,42,9,3,ink);r(100,42,8,1,light)
+line(148,42,153,34,ink,2);r(151,29,7,9,ink);r(152,30,5,6,steel);r(152,30,3,4,light)
 r(9,61,153,1,steel);r(9,62,153,1,light)
 r(6,42,4,12,ink);r(7,43,3,4,gold);r(7,47,3,6,'#ff4936')
-r(154,42,10,14,ink);r(155,43,6,7,cream);r(156,42,4,9,light)
+r(151,44,13,12,ink);disc(157,48,5,steel);disc(157,48,4,cream);r(155,45,3,2,light)
 r(155,52,6,2,'#ffa438');r(146,43,3,2,gold)
 for(let x of [2,151]){r(x,56,17,6,ink);r(x+1,57,15,1,light);r(x+1,58,15,2,steel)}
 function disc(x,y,n,c){for(let j=-n;j<=n;j++){let dx=Math.round(Math.sqrt(n*n-j*j));r(x-dx,y+j,dx*2+1,1,c)}}
-for(let x of [34,132]){
+for(let x of [34,130]){
  disc(x,61,14,deep);disc(x,61,13,ink);disc(x,61,11,'#282733');disc(x,61,9,ink)
  disc(x,61,8,cream);disc(x,61,7,steel);disc(x,61,6,ink);disc(x,61,5,steel)
  r(x-4,58,8,2,light);r(x-3,62,7,2,'#465269');r(x-3,63,2,1,cream)
