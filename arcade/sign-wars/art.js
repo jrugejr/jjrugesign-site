@@ -69,7 +69,7 @@ for(let x of [34,142]){
  disc(x,68,7,light);disc(x,68,6,steel);disc(x,68,3,deep)
  r(x-3,63,6,2,cream);r(x-1,66,3,3,light)
 }
-const letters={S:'01111100001000001110000010000111110',I:'11111001000010000100001000010011111',G:'01111100001000010111100011000101111',N:'10001110011100110101100111001110001',W:'10001100011000110101101011101101010',A:'01110100011000111111100011000110001',R:'11110100011000111110101001001010001'}
+const letters={S:'01111100001000001110000010000111110',I:'11111001000010000100001000010011111',G:'01111100001000010111100011000101111',N:'10001110011100110101100111001110001',A:'01110100011000111111100011000110001',R:'11110100011000111110101001001010001'}
 const small={H:'HHVHH',A:'EHVHH',N:'HPLJH',D:'UHHHU',P:'UHUGG',I:'V444V',T:'V4444',E:'VGUGV'}
 let pen=21
 for(const ch of 'HAND PAINTED'){
@@ -88,13 +88,20 @@ for(let x=18;x<123;x+=10)r(x,3,2,3,'#edb15c')
 for(let x of [27,106])r(x,0,3,9,'#ae463b')
 g.restore()
 
-let x=7
-for(let ch of 'SIGN WARS'){
+// Proportional title lettering, independent of the van's script.
+const title={...letters,I:'1111111',W:[
+ '1000001','1000001','1001001','1001001','1001001','1010101','0110110'
+].join('')}
+let x=8
+for(const ch of 'SIGN WARS'){
  if(ch===' '){x+=6;continue}
- const bits=letters[ch]
- for(let k=0;k<35;k++)if(bits[k]==='1')r(x+k%5*2.6,11+Math.floor(k/5)*4,5,9,ink)
- for(let k=0;k<35;k++)if(bits[k]==='1')r(x+k%5*2.6,11+Math.floor(k/5)*4,3,6,red)
- for(let k=0;k<35;k++)if(bits[k]==='1')r(x+k%5*2.6,11+Math.floor(k/5)*4,3,4,k<17?cream:gold)
- x+=16
+ const bits=title[ch],cols=bits.length/7,step=ch==='W'?3:2.6
+ for(const [w,h,color] of [[5,9,ink],[3,6,red],[3,4,null]]){
+  for(let k=0;k<bits.length;k++)if(bits[k]==='1'){
+   const row=Math.floor(k/cols)
+   r(x+(k%cols)*step,11+row*4,w,h,color||(k<Math.floor(bits.length/2)?cream:gold))
+  }
+ }
+ x+=Math.round((cols-1)*step)+6
 }
 }
