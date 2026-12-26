@@ -21,71 +21,71 @@ r(0,41,252,12,ink)
 for(let i=0;i<10;i++)r(i*27,49,14,1,'#a36761')
 for(let x of [145,241]){r(x,10,2,31,ink);r(x-4,14,10,1,ink);r(x-3,12,1,2,ink);r(x+3,12,1,2,ink)}
 for(let x=145;x<242;x++)r(x,14+5*Math.sin((x-145)*Math.PI/96),1,1,ink)
-// Blue panel van
+// Side-on panel van. Coordinates are native pixels on the 504px canvas.
 g.save()
-g.translate(146,8)
+g.translate(149,5)
 g.scale(.5,.5)
-const blue='#125396',deep='#082f64',glint='#4198da',steel='#8295ad',light='#e8ebdd'
-function line(x,y,X,Y,c,w=1){let n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let i=0;i<=n;i++)r(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,c)}
-r(2,69,168,3,'#080915')
-r(5,39,161,26,ink);r(10,16,142,23,ink)
-for(let k=0;k<=22;k++){
- const left=10-Math.floor(k/6),right=153+Math.floor(k*.46)
- r(left,17+k,right-left,1,ink)
- r(left+2,18+k,right-left-4,1,blue)
+const blue='#2172b1',deep='#103571',glint='#4bb1e1',steel='#7f96b5',light='#d4e5ee'
+function stroke(x,y,X,Y,c,w=1){
+ const n=Math.max(Math.abs(X-x),Math.abs(Y-y),1)
+ for(let k=0;k<=n;k++)r(x+(X-x)*k/n,y+(Y-y)*k/n,w,w,c)
 }
-r(11,17,140,2,glint);r(9,19,146,2,light)
-r(7,39,157,24,blue);r(8,55,155,8,deep)
-r(9,39,154,1,glint);r(8,41,154,1,deep)
-// Forward-control cab, driver over the axle and glass almost to the nose.
-r(96,21,52,39,deep);r(97,22,50,36,blue)
-r(99,22,47,17,ink);r(101,24,43,13,'#223552')
-r(101,24,43,3,'#4c6e8b')
-for(let x of [108,131]){
- line(x,35,x+6,25,'#6686a0',2)
- line(x+5,35,x+11,25,'#435f7c')
-}
-r(112,22,4,16,ink);r(113,22,2,16,glint)
-r(99,38,47,1,light)
-for(let k=0;k<17;k++){
- const dx=Math.floor(k*.44)
- r(147,22+k,7+dx,1,ink)
- r(149+dx,22+k,3,1,'#46749a')
- r(153+dx,22+k,1,1,cream)
-}
-r(149,39,14,2,glint);r(161,40,3,16,steel)
-r(100,42,9,3,ink);r(100,42,8,1,light)
-line(148,42,153,34,ink,2);r(151,29,7,9,ink);r(152,30,5,6,steel);r(152,30,3,4,light)
-r(9,61,153,1,steel);r(9,62,153,1,light)
-r(6,42,4,12,ink);r(7,43,3,4,gold);r(7,47,3,6,'#ff4936')
-r(151,44,13,12,ink);disc(157,48,5,steel);disc(157,48,4,cream);r(155,45,3,2,light)
-r(155,52,6,2,'#ffa438');r(146,43,3,2,gold)
-for(let x of [2,151]){r(x,56,17,6,ink);r(x+1,57,15,1,light);r(x+1,58,15,2,steel)}
 function disc(x,y,n,c){for(let j=-n;j<=n;j++){let dx=Math.round(Math.sqrt(n*n-j*j));r(x-dx,y+j,dx*2+1,1,c)}}
-for(let x of [34,130]){
- disc(x,61,14,deep);disc(x,61,13,ink);disc(x,61,11,'#282733');disc(x,61,9,ink)
- disc(x,61,8,cream);disc(x,61,7,steel);disc(x,61,6,ink);disc(x,61,5,steel)
- r(x-4,58,8,2,light);r(x-3,62,7,2,'#465269');r(x-3,63,2,1,cream)
+r(1,77,171,3,'#09091c')
+r(13,80,145,1,'#080915')
+// Taper at the tail, stepped A pillar and descending bonnet.
+for(let y=11;y<=70;y++){
+ const l=y<14?17-(y-11)*2:y<40?12-Math.floor((y-14)/3):y<60?3:3+Math.floor((y-59)**2/11)
+ const h=y<14?122+(y-11)*2:y<32?127+(y-14):y<39?146+3*(y-32):y<62?166:166-Math.floor((y-61)/2)
+ r(l,y,h-l,1,ink)
+ if(y>=13&&y<69)r(l+2,y,h-l-4,1,y<15?light:y<17?glint:y<48?blue:y<58?'#195492':deep)
+}
+stroke(126,15,143,32,glint,2);stroke(144,32,162,38,light)
+r(7,48,155,2,'#0c356b')
+r(8,46,151,2,glint)
+r(9,51,87,2,gold);r(9,53,87,1,'#e37a37')
+r(98,17,2,48,deep);stroke(98,17,103,13,deep)
+r(99,65,19,1,ink);stroke(117,65,130,49,deep,2)
+r(131,31,2,19,deep)
+for(let y=0;y<18;y++){
+ const w=18+Math.min(11,Math.max(0,y-2))
+ r(103,16+y,w,1,ink)
+ if(y>1&&y<16)r(105,16+y,w-4,1,y<6?'#365473':'#182940')
+}
+stroke(105,28,114,19,'#53789a',2);stroke(109,30,119,20,'#37597c',2)
+r(104,36,9,3,ink);r(105,36,7,1,light)
+r(132,30,5,6,ink);r(133,30,4,3,steel)
+r(3,44,5,13,ink);r(4,45,3,4,gold);r(4,49,3,6,'#ff4936')
+r(159,39,7,11,ink);r(160,40,5,6,cream);r(160,46,5,3,'#ff963e')
+r(161,51,4,7,ink)
+for(let x of [2,157]){r(x,59,13,7,ink);r(x+1,60,11,2,light);r(x+1,62,11,2,steel)}
+for(let x of [34,142]){
+ for(let y=-16;y<1;y++){
+ const w=Math.round(Math.sqrt(268-y*y))
+ r(x-w,68+y,w*2+1,1,y<-14?glint:ink)
+ }
+ r(x-14,67,29,4,ink)
+ disc(x,68,12,ink);disc(x,68,10,'#28293a');disc(x,68,8,ink)
+ disc(x,68,7,light);disc(x,68,6,steel);disc(x,68,3,deep)
+ r(x-3,63,6,2,cream);r(x-1,66,3,3,light)
 }
 const letters={S:'01111100001000001110000010000111110',I:'11111001000010000100001000010011111',G:'01111100001000010111100011000101111',N:'10001110011100110101100111001110001',W:'10001100011000110101101011101101010',A:'01110100011000111111100011000110001',R:'11110100011000111110101001001010001'}
-r(11,21,83,32,deep);r(12,22,80,30,blue)
-r(12,22,80,1,glint)
 const small={H:'HHVHH',A:'EHVHH',N:'HPLJH',D:'UHHHU',P:'UHUGG',I:'V444V',T:'V4444',E:'VGUGV'}
-let pen=16
+let pen=21
 for(const ch of 'HAND PAINTED'){
  if(ch===' '){pen+=5;continue}
- for(let j=0;j<5;j++)for(let i=0;i<5;i++)if(parseInt(small[ch][j],32)&(16>>i))r(pen+i,25+j,1,1,cream)
+ for(let j=0;j<5;j++)for(let i=0;i<5;i++)if(parseInt(small[ch][j],32)&(16>>i))r(pen+i,20+j,1,1,cream)
  pen+=6
 }
 for(let j=0;j<2;j++)for(let i=0;i<5;i++)for(let k=0;k<35;k++){
  const y=Math.floor(k/5)
- if(letters['SIGNS'[i]][k]==='1')r(16+i*14+(k%5)*2+Math.floor((7-y)/3)+1-j,32+2*y+2-2*j,3,2,j?(y<3?cream:gold):ink)
+ if(letters['SIGNS'[i]][k]==='1')r(21+i*14+(k%5)*2+Math.floor((7-y)/3)+1-j,27+2*y+2-2*j,3,2,j?(y<3?cream:gold):ink)
 }
-for(let x of [26,48,92,109])r(x,10,3,8,ink)
-r(18,13,101,2,ink);r(18,13,101,1,steel)
-r(16,5,113,8,ink);r(17,6,111,2,gold);r(17,10,111,2,'#d58c40')
-for(let x=18;x<128;x+=10)r(x,7,2,4,'#edb15c')
-for(let x of [27,106])r(x,5,3,9,'#ae463b')
+for(let x of [27,103])r(x,7,4,5,ink)
+r(18,8,101,2,ink);r(18,8,101,1,steel)
+r(16,0,108,8,ink);r(17,1,106,2,gold);r(17,5,106,2,'#d58c40')
+for(let x=18;x<123;x+=10)r(x,3,2,3,'#edb15c')
+for(let x of [27,106])r(x,0,3,9,'#ae463b')
 g.restore()
 
 let x=7
