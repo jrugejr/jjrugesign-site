@@ -249,7 +249,7 @@ m#c#.8.#c
 .###.#.##
 ..#.R.###
 .c...J..b`],
-['Cat Alley','Paw marks warn of a charge.',`
+['Cat Alley','Duck into a side passage.',`
 S?.#c..#b
 ##.#.#.#.
 P........
@@ -261,7 +261,7 @@ c.X#.#..r
 P.......#
 .B.###.#.
 E#...c...`],
-['Snake Eyes','Fangs turn clockwise.',`
+['Snake Eyes','Follow the snake past its turn.',`
 S?.#..@#c
 .#.#.###.
 .#.N..#..
@@ -281,7 +281,7 @@ S?.#c...b
 .#.ZW#.#c
 .###.#.##
 c..#.#...
-##B#P..c#
+##B.P..c#
 ...###.#.
 .#..J.#.#
 r#..#R..E`],
@@ -326,16 +326,33 @@ function compile({name,map,hint=""}){
  const dist=(i,j)=>Math.max(Math.abs(i%9-j%9),Math.abs(Math.floor(i/9)-Math.floor(j/9)));
  const blast=new Set(Array.from({length:99},(_,i)=>i).filter(i=>bombs.some(j=>dist(i,j)<=1)));
  if(cells('W').some(i=>!blast.has(i)))throw Error('Place weak brick beside a bomb.');
- for(const j of cells('P'))for(const dir of [-1,1]){
-  for(let i=j+dir;Math.floor(i/9)===Math.floor(j/9)&&map[i]&&!('#PNWZ'.includes(map[i]));i+=dir)dangers[3].set(i,'Panther charge!')
+ const runners=[];
+ for(const kind of ['P','N'])for(const origin of cells(kind)){
+  const lane=axis=>{
+   const free=i=>map[i]&&'.c'.includes(map[i])&&(axis===9||Math.floor(i/9)===Math.floor(origin/9));
+   let a=origin,b=origin;
+   while(free(a-axis))a-=axis;
+   while(free(b+axis))b+=axis;
+   return {axis,a,b,length:(b-a)/axis}
+  };
+  const horizontal=lane(1),vertical=lane(9);
+  const {axis,a,b,length}=vertical.length>horizontal.length?vertical:horizontal;
+  if(!length)throw Error('Leave an open lane beside the panther or snake.');
+  const period=kind==='P'?370:510;
+  function at(ms){
+   const u=((origin-a)/axis+ms/period)%(length*2);
+   const sign=u<length?1:-1,d=sign===1?u:2*length-u;
+   return {x:a%9+(axis===1?d:0),y:Math.floor(a/9)+(axis===9?d:0),sign}
+  }
+  runners.push({kind,axis,a,b,period,at})
  }
- for(const j of cells('N'))for(let k=0;k<4;k++){
-  const d=[-9,1,9,-1][k];
-  for(let i=j+d;map[i]&&dist(i,j)<=2&&!('#PNWZ'.includes(map[i]));i+=d)dangers[k].set(i,'Snake strike!')
+ function inLane(s){
+  const i=s.y*9+s.x;
+  return runners.some(r=>i>=r.a&&i<=r.b&&(i-r.a)%r.axis===0)
  }
  for(const route of patrols)if(map[route[0]]==='D')for(let k=0;k<4;k++)dangers[k].set(route[(k+3)%4],'Wet splat trail!')
  const vine=(t,m)=>t==='T'?!(m&1048576):t==='Q'?!!(m&1048576):false;
- const traps=cells('J'),timed=!!(bombs.length||map.includes('N')||map.includes('P')||traps.length||patrols.length),gear=map.includes('k')||map.includes('m');
+ const traps=cells('J'),timed=!!(bombs.length||traps.length||patrols.length),gear=map.includes('k')||map.includes('m');
  const cracks=cells('X');if(cracks.length>9)throw Error('Use at most nine cracked tiles.');
  const mask=(1<<caps.length)-1;
  const start={x:p%9,y:Math.floor(p/9),items:0,fuse:0,ball,face:'right',turn:0,won:false};
@@ -343,7 +360,7 @@ function compile({name,map,hint=""}){
   let x=s.x+dx,y=s.y+dy,m=s.items,h=s.ball,i=y*9+x,t=map[i];
   if(s.won||x<0||x>=9||!t||t==='#'||(t==='G'&&h!==goal))return s;
   let fuse=s.fuse;
-  if('PN'.includes(t)||('ZW'.includes(t)&&fuse!==-1)||vine(t,m))return s;
+  if(('ZW'.includes(t)&&fuse!==-1)||vine(t,m))return s;
   const wait=!dx&&!dy;
   if(!wait&&t==='X'){const bit=2048<<cracks.indexOf(i);if(m&bit)return s;m|=bit}
   if(wait&&!timed)return s;
@@ -377,7 +394,7 @@ function compile({name,map,hint=""}){
   if(keys.includes(t))m|=64<<keys.indexOf(t);
   return {x,y,fuse,items:m,ball:h,turn:s.turn+1,face:wait?s.face:dx?(dx>0?'right':'left'):(dy>0?'down':'up'),won:i===exit&&(m&mask)===mask&&(h===goal)}
  }
- return {hint:String(hint).slice(0,240),timed,gear,traps,bombs,blast,dangers,vine,thorns,cracks,patrols,map,name,start,step,mask,goal,exit,caps,ports}
+ return {hint:String(hint).slice(0,240),runners,inLane,timed,gear,traps,bombs,blast,dangers,vine,thorns,cracks,patrols,map,name,start,step,mask,goal,exit,caps,ports}
 }
 return {pages,compile};})();</script>
 <script>
@@ -393,6 +410,7 @@ function read(key,fallback){try{return JSON.parse(localStorage.getItem('jjruge.b
 function write(key,value){try{localStorage.setItem('jjruge.blackbook.'+key,JSON.stringify(value));return true}catch{return false}}
 function entries(){return Book.pages}
 function setup(level){
+ resetPatrol();
  L=level;start=L.start;historyStack=[start];base=null;settle()
 }
 function wall(x,y){return L.map[y*9+x]==='#'}
@@ -436,14 +454,13 @@ function finish(){
 function tips(){
  const parts=[];
  if(L.thorns)parts.push('Roses swap green and gold thorns.');
- if(L.map.includes('P'))parts.push('Panthers charge their row every fourth turn.');
- if(L.map.includes('N'))parts.push('Snakes strike two squares along the arrow.');
+ if(L.runners.length)parts.unshift('Patrols move even when you stop. Hold a swipe to outrun them. Duck into side passages.');
  if(L.bombs.length)parts.push('Get within two squares to light the fuse. Four turns later, the blast breaks weak bricks.');
  if(L.traps.length)parts.push('Cross closed lips only.');
  if(L.map.includes('D'))parts.push('Splats leave a dangerous trail for one turn.');
  if(L.map.includes('k'))parts.push('Boots let you cross ink.');
  if(L.map.includes('m'))parts.push('Magnets pull caps two squares in straight lines.');
- if(L.timed)parts.push('Tap the cat to wait. Avoid red marks.');
+ if(L.timed)parts.push('Tap the cat to advance one turn.');
  if(L.goal>=0)parts.push('Roll the ball into the ring.');
  if(L.cracks.length)parts.push('Cracked tiles break after one crossing.');
  if(L.ports.length)parts.push('Spirals connect.');
@@ -453,11 +470,11 @@ function launch(number,ask=true){
  idx=number;setup(Book.compile(entries()[idx]));
  if(idx<Book.pages.length)write('last',idx);
  enter();
- if(ask&&(L.goal>=0||L.ports.length||L.timed||L.gear||L.cracks.length||L.thorns)){$('chapter').textContent=L.name;$('hint').textContent=tips();$('intro').showModal()}
+ if(ask&&(L.goal>=0||L.ports.length||L.timed||L.runners.length||L.gear||L.cracks.length||L.thorns)){$('chapter').textContent=L.name;$('hint').textContent=tips();$('intro').showModal()}
 }
 function enter(){
  screen='level';play.hidden=true;main.className='level';c.height=1470;
-pt=null;draw()
+pt=null;draw();startPatrol()
 }
 function browse(){
  const list=$('list');list.replaceChildren();
@@ -479,15 +496,16 @@ $('browse').onclick=()=>{menu.close();browse()};
 $('back').onclick=()=>$('pages').close();
 $('go').onclick=()=>$('intro').close();
 $('rules').onclick=()=>{menu.close();$('chapter').textContent=L.name;$('hint').textContent=tips();$('intro').showModal()};
-$('retry').onclick=()=>$('caught').close();
+$('retry').onclick=retryCatch;
+$('caught').oncancel=e=>{e.preventDefault();retryCatch()};
 $('rewind').onclick=()=>{$('caught').close();act('undo')};
 const dirs={wait:[0,0],left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
 function act(k){
 if(!ready||!play.hidden)return;
 const from=dirs[k]?historyStack.at(-1):null;
-if(k==='reset')historyStack=[start];
-else if(k==='undo'){if(historyStack.length>1)historyStack.pop()}
-else {let s=historyStack.at(-1),n=L.step(s,...dirs[k]);if(n===s)return;if(n.caught){$('caught').querySelector('p').textContent=n.reason|| (L.traps.includes((s.y+dirs[k][1])*9+s.x+dirs[k][0])?'Cross only when the lips are shut.':'Avoid the enemy and its red target.');settle();draw();$('rewind').disabled=historyStack.length===1;$('caught').showModal();return}historyStack.push(n)}
+if(k==='reset'){historyStack=[start];resetPatrol();startPatrol()}
+else if(k==='undo'){if(historyStack.length>1)historyStack.pop();startPatrol()}
+else {let s=historyStack.at(-1),n=L.step(s,...dirs[k]);if(n===s)return;const hit=contact(n);if(hit){caughtBy(hit);return}if(n.caught){$('caught').querySelector('p').textContent=n.reason|| (L.traps.includes((s.y+dirs[k][1])*9+s.x+dirs[k][0])?'Cross only when the lips are shut.':'Avoid the enemy and its red target.');settle();draw();$('rewind').disabled=historyStack.length===1;$('caught').showModal();return}historyStack.push(n)}
 dialog.close();animate(from);
 
 if(!motion)finish()
@@ -789,37 +807,14 @@ function tileArt(t,x,y){
 function objects(s){
  for(let i=0;i<99;i++){
   const t=L.map[i];
-  if('.#ES8HVD'.includes(t)||t==='G'&&s.ball===L.goal||t==='c'&&(s.items&(1<<L.caps.indexOf(i))))continue;
+  if('.#ES8HVDPN'.includes(t)||t==='G'&&s.ball===L.goal||t==='c'&&(s.items&(1<<L.caps.indexOf(i))))continue;
   if(t==='k'&&(s.items&512)||t==='m'&&(s.items&1024))continue;
   const k='rby'.indexOf(t.toLowerCase());if(k>=0&&s.items&(64<<k))continue;
   const occupied=i===s.y*9+s.x||motion&&motion.p<1&&i===motion.from.y*9+motion.from.x;
-  if('FTQPNZW'.includes(t)){
+  if('FTQZW'.includes(t)){
    if(occupied||('ZW'.includes(t)&&s.fuse===-1))continue;
    const x=X(i%9),y=Y(Math.floor(i/9));
-   if(motion&&motion.p<1&&(t==='P'||t==='N')){
-    const phase=motion.from.turn%4;
-    const dirs=t==='P'?(phase===3?[1,-1]:[]):[[-9,1,9,-1][phase]];
-    for(const step of dirs){
-     let end=i;
-     while(L.dangers[phase].get(end+step)===(t==='P'?'Panther charge!':'Snake strike!')&&
-      (t==='P'?Math.floor((end+step)/9)===Math.floor(i/9):Math.abs(end+step-i)<=2*Math.abs(step)))end+=step;
-     if(i===end)continue;
-     const stride=Math.sin(Math.PI*motion.p);
-     const dx=(end%9-i%9)*88*stride,dy=(Math.floor(end/9)-Math.floor(i/9))*88*stride;
-     ctx.save();ctx.translate(x,y);ctx.lineCap='round';
-     for(const offset of [-8,0,8]){
-      ctx.beginPath();ctx.lineWidth=t==='N'?10:4;ctx.strokeStyle=t==='N'?(offset?'#12291b':'#319463'):'#901d13';
-      ctx.moveTo(dy?offset:0,dx?offset:0);
-      ctx.lineTo(dx+(dy?offset:0),dy+(dx?offset:0));ctx.stroke()
-     }
-     printSprite(t,dx,dy,phase,.83);ctx.restore()
-    }
-   }
    printSprite(t,x,y,t==='Z'?s.fuse:'TQ'.includes(t)?+!L.vine(t,s.items):0);
-   if(t==='N'){
-    ctx.save();ctx.translate(x,y);ctx.rotate(s.turn%4*Math.PI/2);
-    ctx.fillStyle='#a22016';ctx.beginPath();ctx.moveTo(0,-43);ctx.lineTo(-9,-33);ctx.lineTo(9,-33);ctx.fill();ctx.restore()
-   }
    continue
   }
   if(t==='J'){
@@ -871,9 +866,6 @@ function draw(){
   if(reason.startsWith('Wet')){
    for(let d of [-1,1])rect(ink,d*13-8,d*7-6,17,13,7);
    rect(ink,4,-20,9,9,5)
-  }else if(reason.startsWith('Panther')){
-   for(let a of [-1,1]){rect('#a52a20',a*16-5,-13,10,14,5);rect('#a52a20',a*6-5,-23,10,13,5)}
-   rect('#a52a20',-13,0,26,18,8)
   }
   for(let a of [-1,1])for(let b of [-1,1]){
    rect('#ad2919',a*32-9,b*38-3,18,6);rect('#ad2919',a*38-3,b*32-9,6,18)
@@ -897,9 +889,10 @@ function draw(){
   if(L.map[route[0]]==='D')printSprite('D',u,v,state.turn);else sprite('skull',u,v,75);
   ctx.restore()
  }
+ drawRunners();
  actors(historyStack.at(-1),caps);
  ctx.fillStyle=paper;ctx.font='bold 42px monospace';ctx.textBaseline='middle';
- ctx.textAlign='left';ctx.fillText((idx<Book.pages.length?String(idx+1).padStart(2,'0'):'MY')+'  '+L.name.toUpperCase(),56,190,458);ctx.fillText(L.timed?'TAP CAT TO WAIT':'BAG',70,1418,L.gear?275:410);
+ ctx.textAlign='left';ctx.fillText((idx<Book.pages.length?String(idx+1).padStart(2,'0'):'MY')+'  '+L.name.toUpperCase(),56,190,458);ctx.fillText(L.timed?'TAP CAT TO WAIT':L.runners.length?'LIVE PATROL':'BAG',70,1418,L.gear?275:410);
  if(L.gear){
   let u=L.timed?390:235;
   for(const [t,bit] of [['k',512],['m',1024]])if(L.map.includes(t)){
@@ -911,7 +904,7 @@ function draw(){
  ctx.fillStyle=paper;ctx.textAlign='right';ctx.fillText('CAPS '+caps+'/'+L.caps.length,765,190,218);
  rect(paper,814,173,11,36);rect(paper,837,173,11,36);
  ctx.fillText('MOVES '+String(historyStack.at(-1).turn).padStart(3,'0'),870,1418,325);
- if(!L.timed&&!L.gear)for(let i=0;i<3;i++){
+ if(!L.timed&&!L.gear&&!L.runners.length)for(let i=0;i<3;i++){
   const u=235+i*82;
   rect(paper,u-30,1389,60,55,7);
   rect(ink,u-25,1394,50,45,4)
@@ -986,7 +979,7 @@ function guide(){
 function begin(){
  if(!ready||play.hidden)return;
  if(screen==='cover'){guide();return}
- enter();if((L.goal>=0||L.ports.length||L.timed||L.gear||L.cracks.length||L.thorns)&&historyStack.length===1)$('rules').onclick()
+ enter();if((L.goal>=0||L.ports.length||L.timed||L.runners.length||L.gear||L.cracks.length||L.thorns)&&historyStack.length===1)$('rules').onclick()
 }
 function openMenu(){
  if(screen!=='level'||dialog.open||menu.open)return;
@@ -1022,6 +1015,63 @@ Promise.all([load(walk,"data:image/webp;base64,UklGRlrRAABXRUJQVlA4IE7RAAAwagSdA
  loading.innerHTML='Fresh Ink couldn’t load.<a href="">Try again</a>'
 });
 function busy(){return $('caught').open||menu.open||dialog.open||$('pages').open||$('intro').open}
+// Patrol time is independent of puzzle turns. Never catch up after a pause.
+let patrolMs=0,lastPatrolFrame=null,patrolFrame=0,retreat=null;
+function resetPatrol(){
+ if(patrolFrame)cancelAnimationFrame(patrolFrame);
+ patrolFrame=0;lastPatrolFrame=null;patrolMs=0;retreat=null
+}
+function contact(s){
+ return L.runners.find(r=>Math.abs(r.at(patrolMs).x-s.x)<.57&&Math.abs(r.at(patrolMs).y-s.y)<.57)
+}
+function caughtBy(r){
+ release();settle();draw();
+ retreat=historyStack.length-1;
+ while(retreat>0&&L.inLane(historyStack[retreat]))retreat--;
+ $('caught').querySelector('p').textContent=(r.kind==='P'?'The panther':'The snake')+' caught you. Try again from cover.';
+ $('retry').textContent='Back to cover';$('rewind').hidden=true;
+ $('caught').showModal()
+}
+function retryCatch(){
+ $('caught').close();
+ if(retreat!==null){
+  historyStack.length=retreat+1;retreat=null;lastPatrolFrame=null;draw()
+ }
+ $('retry').textContent='Retry this turn';$('rewind').hidden=false
+}
+function patrolTick(now){
+ patrolFrame=0;
+ if(!L.runners.length||screen!=='level'||historyStack.at(-1).won)return;
+ if(document.hidden||!playing())lastPatrolFrame=null;
+ else{
+  if(lastPatrolFrame!==null)patrolMs+=Math.min(65,now-lastPatrolFrame);
+  lastPatrolFrame=now;
+  const r=contact(historyStack.at(-1));
+  if(r)caughtBy(r);
+  else if(!motion||motion.p===1)draw()
+ }
+ patrolFrame=requestAnimationFrame(patrolTick)
+}
+function startPatrol(){
+ if(!patrolFrame&&L.runners.length&&window.requestAnimationFrame){
+  lastPatrolFrame=null;patrolFrame=requestAnimationFrame(patrolTick)
+ }
+}
+function drawRunners(){
+ for(const r of L.runners){
+  const {x,y,sign}=r.at(patrolMs),phase=patrolMs/r.period*Math.PI;
+  ctx.save();ctx.translate(X(x),Y(y));
+  const dx=r.axis===1?sign:0,dy=r.axis===9?sign:0;
+  if(!reduced?.matches){
+   if(r.kind==='N')ctx.translate(dy*4*Math.sin(phase),dx*4*Math.sin(phase));
+   else ctx.translate(0,-4*Math.abs(Math.sin(phase)))
+  }
+  ctx.save();ctx.rotate(Math.atan2(dy,dx));
+  ctx.fillStyle=ink;
+  ctx.beginPath();ctx.moveTo(42,0);ctx.lineTo(33,-7);ctx.lineTo(33,7);ctx.fill();ctx.restore();
+  ctx.scale(sign,1);printSprite(r.kind,0,0,0,.88);ctx.restore()
+ }
+}
 function playing(){return screen==='level'&&!busy()}
 let repeatTimer;
 function release(){clearTimeout(repeatTimer);pt=null}
@@ -1072,7 +1122,7 @@ c.onpointerup=e=>{
 };
 c.onpointercancel=c.onlostpointercapture=window.onblur=release;
 c.oncontextmenu=e=>e.preventDefault();
-document.onvisibilitychange=release;
+document.onvisibilitychange=()=>{release();lastPatrolFrame=null};
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||busy())return;
  if(!play.hidden){if(e.key==="Enter"||e.key===" "){e.preventDefault();if(!e.repeat)begin()}return}
@@ -1087,6 +1137,12 @@ dialog.oncancel=e=>{e.preventDefault();if(ending)$('next').click();else act('und
 document.querySelector('#again').onclick=()=>act('reset');
 function initBook(){
  best=read('best',{});
+ const fusePage=Book.pages.find(p=>p.name==='Short Fuse');
+ if(fusePage){
+  const previous=best[fusePage.map.replace('##B.P..c#','##B#P..c#')];
+  if(previous)best[fusePage.map]??=previous
+ }
+
  idx=Math.min(Book.pages.length-1,Math.max(0,Number(read('last',0))||0));
  setup(Book.compile(Book.pages[idx]))
 }
