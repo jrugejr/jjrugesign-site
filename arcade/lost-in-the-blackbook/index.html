@@ -189,19 +189,19 @@ c.######b
  return {name,map:tiles.slice(0,i)+'?'+tiles.slice(i+1),hint}
 });
 for(const [name,hint,rows] of [
-['Wet Paint','The boots are in the lower left. Put them on, then cross the black puddles to reach the star can.',`
-S?.#c..#E
-##.#.#.#.
-c..#.#.R.
-.###~####
-...#~...c
-##.#.###.
-...#...#.
-.#####~#.
-.#...#~#.
-...#.~~~.
-k..#c#..r`],
-['Round Trip','Watch the red corners. Follow the blob around its square, or tap the cat to let it pass.',`
+['Wet Paint','A closed shutter and a loose cap both stop a rolling ball. Save the cap on the left for your bank shot. Wet ink stops the ball even with boots on.',`
+S?..#c#E.
+....#.#G#
+#c......~
+##.###B#~
+...###.#b
+...8...Rr
+.#.###~##
+.......o#
+.##.###.#
+..#..c#.#
+k...#...#`],
+['Round Trip','The ball needs room to drop down the right lane. Clear the bottom row before you try to send it home.',`
 S?.#c...r
 ##.#.###.
 ...D..#..
@@ -210,49 +210,49 @@ c..##...#
 ##R######
 ...#..D.c
 .#.#.#..#
-.#...##..
+.#.8.##..
 .###.###.
-E..c....c`],
-['Pull Focus','Line up with a walled-in cap. The magnet reaches two squares up, down, left or right, even through brick.',`
-S?...#..E
-.###.#.#.
-..#c#..#.
-.#.#.###B
-...#c#...
-##..#..##
-m#..J...b
-.###.###.
-...#.#c#.
-##.#..#..
-.........`],
-['Bite Club','Wait beside the jaws until they turn blue. Cross on blue, then step straight off. Look for the boots beyond the spiral.',`
-S?..J..#c
-.#####.#.
-c#k..#@~.
-##.#.#~##
-..@#.#..r
-#######R#
-...J..#..
-.#.##.#J#
-.#b#..#..
-B###.###.
-E#c......`],
-['Last Call','Find the magnet before you leave the top floor. Push the ball right against the brick, then roll it down into the ring. Cross the jaws for the blue can.',`
+E.oc....c`],
+['Pull Focus','Get the star can before crossing the top bridge. Save the lowest bridge for the exit. The magnet works straight through two squares, never diagonally.',`
+S?.@#.yc.
+.##.XR#.#
+..#.#J#..
+#.###.##.
+..#c#...b
+#.###X###
+..#.#.@#E
+.#..#..#B
+..J....#.
+.###..##.
+rYm#..X..`],
+['Bite Club','Get the star can before you take the spiral. Leave a crossing intact so you can get back from the boots.',`
+S?.X.J..r
+.#.#.###.
+c#.#..#@.
+##X###.~~
+..@#k..#c
+.#.#.##~#
+.#.X..~..
+.###X###R
+b..J..#..
+##.#.##.#
+E.B#..#Jc`],
+['Last Call','Roll the ball up before you bring the magnet near the top cap. Without that cap, the ball rolls too far.',`
 S?..#c#E#
-##D..#.G#
-....J.B##
-.####.###
-m#c#...#c
-.#...8.#.
-...D.#.#.
-.#...#.#.
-r###.#o#.
-...#R###.
+##D...BG#
+o...J.B##
+####..###
+m#c#.8.#c
+.#.r...##
+...D.#.##
+.#...#.##
+.###.#.##
+..#.R.###
 .c...J..b`]
 ])pages.push({name,hint,map:rows.trim().replaceAll('\n','')});
 const keys='rby',doors='RBY',moves=[[-1,0],[1,0],[0,-1],[0,1],[0,0]];
 function compile({name,map,hint=""}){
- if(typeof map!=='string'||map.length!==99||/[^.#SEcrbyRBY8oG@HV?Dkm~J]/.test(map))throw Error('Use a 9 × 11 board.');
+ if(typeof map!=='string'||map.length!==99||/[^.#SEcrbyRBY8oG@HV?Dkm~JX]/.test(map))throw Error('Use a 9 × 11 board.');
  const cells=t=>Array.from(map,(a,i)=>a===t?i:-1).filter(i=>i>=0);
  const caps=cells('c'),ports=cells('@'),ball=map.indexOf('8'),goal=map.indexOf('o'),exit=map.indexOf('E'),p=map.indexOf('S');
  if(cells('S').length!==1||cells('E').length!==1)throw Error('Place one cat and one bucket.');
@@ -275,12 +275,14 @@ function compile({name,map,hint=""}){
   loop.forEach(j=>lanes.add(j));patrols.push(loop)
  }
  const traps=cells('J'),timed=!!(traps.length||patrols.length),gear=map.includes('k')||map.includes('m');
+ const cracks=cells('X');if(cracks.length>9)throw Error('Use at most nine cracked tiles.');
  const mask=(1<<caps.length)-1;
  const start={x:p%9,y:Math.floor(p/9),items:0,ball,face:'right',turn:0,won:false};
  function step(s,dx,dy){
   let x=s.x+dx,y=s.y+dy,m=s.items,h=s.ball,i=y*9+x,t=map[i];
   if(s.won||x<0||x>=9||!t||t==='#'||(t==='G'&&h!==goal))return s;
   const wait=!dx&&!dy;
+  if(!wait&&t==='X'){const bit=2048<<cracks.indexOf(i);if(m&bit)return s;m|=bit}
   if(wait&&!timed)return s;
   if(t==='~'&&!(m&512))return s;
   if(t==='J'&&s.turn%2===0)return {...s,caught:true};
@@ -305,7 +307,7 @@ function compile({name,map,hint=""}){
   if(keys.includes(t))m|=64<<keys.indexOf(t);
   return {x,y,items:m,ball:h,turn:s.turn+1,face:wait?s.face:dx?(dx>0?'right':'left'):(dy>0?'down':'up'),won:i===exit&&(m&mask)===mask&&(h===goal)}
  }
- return {hint:String(hint).slice(0,240),timed,gear,traps,patrols,map,name,start,step,mask,goal,exit,caps,ports}
+ return {hint:String(hint).slice(0,240),timed,gear,traps,cracks,patrols,map,name,start,step,mask,goal,exit,caps,ports}
 }
 return {pages,compile};})();</script>
 <script>
@@ -345,12 +347,13 @@ function finish(){
 }
 function tips(){
  const parts=[];
+ if(L.cracks.length)parts.push('Cracked tiles collapse when you step off. Cross once. Pause to undo.');
  if(L.map.includes('k'))parts.push('Rubber boots let you cross wet ink for the rest of this page.');
  if(L.map.includes('m'))parts.push('The magnet grabs caps up to two squares away in a straight line, even through walls.');
- if(L.patrols.length)parts.push((L.map.includes('D')?'Ink blobs circle clockwise. ':'Skulls move one square per turn. ')+'Avoid enemies and their red targets.');
+ if(L.patrols.length)parts.push((L.map.includes('D')?'Ink splats circle clockwise. ':'Skulls move one square per turn. ')+'Avoid enemies and their red targets.');
  if(L.traps.length)parts.push('Jaws switch every turn. Cross on blue. Red teeth bite. Step off immediately.');
  if(L.timed)parts.push('Tap the cat or press Space to wait.');
- if(L.goal>=0)parts.push('Push the 8-ball into the ring to open the striped gates. You can walk across an empty ring. Once the ball lands, it blocks that square. Use Undo if you get stuck.');
+ if(L.goal>=0)parts.push('Roll the 8-ball into the ring. Loose caps and closed shutters stop it. Once pocketed, it blocks the ring.');
  if(L.ports.length)parts.push('Step on a purple spiral to jump to its twin. Step off and back on to return.');
  return parts.join(' ')||'Collect every ink cap and reach the bucket. Spray cans open all doors with the same symbol.'
 }
@@ -358,7 +361,7 @@ function launch(number,ask=true){
  idx=number;setup(Book.compile(entries()[idx]));
  if(idx<Book.pages.length)write('last',idx);
  enter();
- if(ask&&(L.goal>=0||L.ports.length||L.timed||L.gear)){$('chapter').textContent=L.name;$('hint').textContent=tips();$('intro').showModal()}
+ if(ask&&(L.goal>=0||L.ports.length||L.timed||L.gear||L.cracks.length)){$('chapter').textContent=L.name;$('hint').textContent=tips();$('intro').showModal()}
 }
 function enter(){
  screen='level';play.hidden=true;main.className='level';c.height=1470;
@@ -408,7 +411,7 @@ const art={skull:[22,926,195,126],
 };
 // Separate the sprite's paper from the ink once. Only exterior paper is
 // transparent, so grid lines can't show through the face during a move.
-function opaqueSprite(source,[a,b,w,h]){
+function opaqueSprite(source,[a,b,w,h],boots=false){
  const frame=document.createElement('canvas');
  frame.width=w;frame.height=h;
  const g=frame.getContext('2d');
@@ -434,6 +437,17 @@ function opaqueSprite(source,[a,b,w,h]){
    const tone=value<68?12:value<150?102:value<201?175:255;
    data[k]=tone;data[k+1]=tone===255?239:tone;data[k+2]=tone===255?215:tone;
   }
+ }
+ // Flood only the shoe interiors, including lifted toes, never the gloves.
+ if(boots){
+  const fill=[];
+  function gold(i){
+   const k=i*4;
+   if(i<(a<120?280:190)*w||i>=w*h||data[k+2]<150)return;
+   data[k]=255;data[k+1]=198;data[k+2]=9;fill.push(i)
+  }
+  for(let i=265*w;i<w*h;i++)gold(i);
+  for(const i of fill){gold(i-1);gold(i+1);gold(i-w);gold(i+w)}
  }
  g.putImageData(pixels,0,0);return frame
 }
@@ -502,7 +516,8 @@ function catPose(cx,cy,face,phase,foot){
  const sx=[[218,627,1044],[200,610,1020],[202,607,1020]][row][col];
  const sy=[209,625,1045][row];
  ctx.save();ctx.translate(cx,cy);ctx.scale(flip?-1:1,1);
- const frame=catFrames[row*3+col]??=opaqueSprite(walk,[sx-170,sy-170,340,340]);
+ const boots=!!(historyStack.at(-1).items&512);
+ const frame=catFrames[row*3+col+(boots?9:0)]??=opaqueSprite(walk,[sx-170,sy-170,340,340],boots);
  ctx.drawImage(frame,-38,-38,76,76);
  ctx.restore()
 }
@@ -582,11 +597,21 @@ function printSprite(t,x,y,turn=0,size=1){
   shape('M-38 4Q-40 -10 -22 -11Q-32 -24 -7 -22Q12 -32 21 -16Q42 -15 33 1Q45 14 20 15Q11 31 -10 20Q-34 26 -29 12Z',ink);
   spot(-13,-13,9,3,cream);spot(22,1,6,2,blue);spot(25,25,5,4,ink);spot(-32,-24,4,4,ink)
  }else if(t==='D'){
-  ctx.scale(turn%2?1.05:.94,turn%2?.92:1);
-  shape('M-30 20Q-23 10 -23 -2Q-25 -14 -9 -22Q1 -27 2 -36Q14 -32 16 -19Q29 -11 26 9Q42 29 18 27Q10 35 -3 28Q-33 34 -30 20Z',ink);
-  spot(-11,-15,6,3,cream);
-  for(let a of [-9,9]){spot(a,0,8,10,cream);spot(a+(turn<2?2:-2),2,4,6,ink)}
-  shape('M-13 13Q0 19 15 11Q1 31 -13 13',cream,null);spot(2,20,6,2,red)
+  // A flying ink splat with a hard, angular glare.
+  ctx.scale(turn%2?1.02:.96,turn%2?.94:1);
+  shape('M-25 -9L-35 -23L-16 -19L-18 -32L-5 -24L6 -36L10 -23L27 -30L23 -14L36 -12L26 0L35 12L20 13L15 29L3 21L-10 33L-14 19L-30 24L-25 8L-37 2Z',ink,ink,2);
+  for(const a of [-1,1]){
+   ctx.save();ctx.scale(a,1);
+   shape('M2 0L22 -10Q17 16 2 4Z',cream,null);
+   spot(10,1,3,5,red);
+   spot(32,turn%2?25:21,3,4,ink);ctx.restore()
+  }
+  shape('M-16 -13Q-11 -21 1 -17L-8 -14Z',cream,null)
+ }else if(t==='X'){
+  rect(ink,-38,-38,76,76,4);rect('#da9253',-34,-34,68,68,2);
+  shape('M-7 -35L8 -14L-3 -4L11 6L-5 34L2 8L-14 -3L0 -16Z',ink,null);
+  shape('M0 -4L20 -10L35 -5L21 -6L6 1Z',ink,null);
+  for(let a of [-26,26])for(let b of [-26,26])spot(a,b,3,3,ink)
  }else if(t==='J'){
   rect(ink,-35,-26,70,52,10);rect(turn%2?red:blue,-30,-21,60,42,6);
   rect(ink,-28,-14,56,28,6);
@@ -599,7 +624,7 @@ function printSprite(t,x,y,turn=0,size=1){
  ctx.restore()
 }
 function tileArt(t,x,y){
- if('km~DJ'.includes(t))return printSprite(t,x,y,t==='J'?1:0);
+ if('km~DJX'.includes(t))return printSprite(t,x,y,t==='J'?1:0);
  ctx.save();ctx.translate(x,y);
  if(t==='?'){
   rect(ink,-31,-31,62,62,11);rect('#ffcc51',-26,-26,52,52,7);
@@ -633,6 +658,13 @@ function objects(s){
   const occupied=i===s.y*9+s.x||motion&&motion.p<1&&i===motion.from.y*9+motion.from.x;
   if(t==='J'){
    if(!occupied)printSprite(t,X(i%9),Y(Math.floor(i/9)),s.turn+1);
+   continue
+  }
+  if(t==='X'&&(s.items&(2048<<L.cracks.indexOf(i)))){
+   if(!occupied){
+    const x=X(i%9),y=Y(Math.floor(i/9));
+    rect('#86472a',x-40,y-40,80,80,5);rect(ink,x-36,y-36,72,72,5)
+   }
    continue
   }
   if(t==='~'&&occupied)continue;
@@ -765,7 +797,7 @@ function guide(){
 function begin(){
  if(!ready||play.hidden)return;
  if(screen==='cover'){guide();return}
- enter();if((L.goal>=0||L.ports.length||L.timed||L.gear)&&historyStack.length===1)$('rules').onclick()
+ enter();if((L.goal>=0||L.ports.length||L.timed||L.gear||L.cracks.length)&&historyStack.length===1)$('rules').onclick()
 }
 function openMenu(){
  if(screen!=='level'||dialog.open||menu.open)return;
@@ -815,11 +847,11 @@ function steer(key,auto=false){
  const s=historyStack.at(-1);
  if(auto){
   const next=L.step(s,...dirs[key]);
-  if(next===s||next.caught||next.ball!==s.ball)return
+  if(L.map[next.y*9+next.x]==='X'||next===s||next.caught||next.ball!==s.ball)return
  }
  pt.key=key;act(key);
  const n=historyStack.at(-1);
- if(!pt||!playing()||n===s||n.won||s.ball!==n.ball||L.map[n.y*9+n.x]==='@')return;
+ if(!pt||!playing()||n===s||n.won||s.ball!==n.ball||'@X'.includes(L.map[n.y*9+n.x]))return;
  repeatTimer=setTimeout(()=>steer(key,true),auto?215:355)
 }
 c.onpointerdown=e=>{
